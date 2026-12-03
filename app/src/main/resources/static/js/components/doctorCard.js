@@ -1,3 +1,189 @@
+/* Doctor Card Component */
+
+import { showBookingOverlay } from "../loggedPatient.js";
+import { deleteDoctor } from "../services/doctorServices.js";
+import { getPatientData } from "../services/patientServices.js";
+
+/*
+    Function to create and return a DOM element
+    representing a doctor card
+*/
+export function createDoctorCard(doctor) {
+
+    /* Main Container */
+
+    const card = document.createElement("div");
+    card.classList.add("doctor-card");
+
+    /* Current Role */
+
+    const role = localStorage.getItem("userRole");
+
+    /* Doctor Info */
+
+    const infoDiv = document.createElement("div");
+    infoDiv.classList.add("doctor-info");
+
+    const name = document.createElement("h3");
+    name.textContent = doctor.name;
+
+    const specialty = document.createElement("p");
+    specialty.textContent = `Specialty: ${doctor.specialty}`;
+
+    const email = document.createElement("p");
+    email.textContent = `Email: ${doctor.email}`;
+
+    const availability = document.createElement("p");
+
+    availability.textContent =
+        "Available Times: " +
+        (doctor.availableTimes
+            ? doctor.availableTimes.join(", ")
+            : "Not Available");
+
+    infoDiv.appendChild(name);
+    infoDiv.appendChild(specialty);
+    infoDiv.appendChild(email);
+    infoDiv.appendChild(availability);
+
+    /* Action Buttons Container */
+
+    const actionsDiv = document.createElement("div");
+    actionsDiv.classList.add("card-actions");
+
+    /* ==========================
+       ADMIN ROLE
+       ========================== */
+
+    if (role === "admin") {
+
+        const deleteBtn =
+            document.createElement("button");
+
+        deleteBtn.textContent = "Delete";
+
+        deleteBtn.addEventListener(
+            "click",
+            async () => {
+
+                const confirmDelete = confirm(
+                    `Delete ${doctor.name}?`
+                );
+
+                if (!confirmDelete) {
+                    return;
+                }
+
+                const token =
+                    localStorage.getItem("token");
+
+                try {
+
+                    await deleteDoctor(
+                        doctor.id,
+                        token
+                    );
+
+                    alert(
+                        "Doctor deleted successfully."
+                    );
+
+                    card.remove();
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    alert(
+                        "Unable to delete doctor."
+                    );
+                }
+            }
+        );
+
+        actionsDiv.appendChild(deleteBtn);
+    }
+
+    /* ==========================
+       PATIENT NOT LOGGED IN
+       ========================== */
+
+    else if (role === "patient") {
+
+        const bookBtn =
+            document.createElement("button");
+
+        bookBtn.textContent = "Book Now";
+
+        bookBtn.addEventListener(
+            "click",
+            () => {
+                alert(
+                    "Patient needs to login first."
+                );
+            }
+        );
+
+        actionsDiv.appendChild(bookBtn);
+    }
+
+    /* ==========================
+       LOGGED IN PATIENT
+       ========================== */
+
+    else if (role === "loggedPatient") {
+
+        const bookBtn =
+            document.createElement("button");
+
+        bookBtn.textContent = "Book Now";
+
+        bookBtn.addEventListener(
+            "click",
+            async (event) => {
+
+                const token =
+                    localStorage.getItem("token");
+
+                if (!token) {
+
+                    window.location.href = "/";
+                    return;
+                }
+
+                try {
+
+                    const patientData =
+                        await getPatientData(token);
+
+                    showBookingOverlay(
+                        event,
+                        doctor,
+                        patientData
+                    );
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    alert(
+                        "Unable to retrieve patient information."
+                    );
+                }
+            }
+        );
+
+        actionsDiv.appendChild(bookBtn);
+    }
+
+    /* Final Assembly */
+
+    card.appendChild(infoDiv);
+    card.appendChild(actionsDiv);
+
+    return card;
+}
+
 /*
 Import the overlay function for booking appointments from loggedPatient.js
 
