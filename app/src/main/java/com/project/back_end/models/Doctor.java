@@ -47,7 +47,8 @@ public class Doctor {
 
     @NotNull(message = "Phone number cannot be null")
     @Pattern(
-            regexp = "^[0-9]{10}$",
+            //regexp = "^[0-9]{10}$",
+            regexp = "^\\d{3}-\\d{3}-\\d{4}$",
             message = "Phone number must be 10 digits"
     )
     private String phone;
