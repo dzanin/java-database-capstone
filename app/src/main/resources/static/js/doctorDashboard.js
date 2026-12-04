@@ -1,3 +1,204 @@
+import { getAllAppointments }
+from "./services/appointmentRecordService.js";
+
+import { createPatientRow }
+from "./components/patientRows.js";
+
+/*
+ * Table Body
+ */
+const patientTableBody =
+    document.getElementById(
+        "patientTableBody"
+    );
+
+/*
+ * Default Values
+ */
+let selectedDate =
+    new Date()
+        .toISOString()
+        .split("T")[0];
+
+const token =
+    localStorage.getItem(
+        "token"
+    );
+
+let patientName = null;
+
+/*
+ * Search Bar
+ */
+document
+    .getElementById("searchBar")
+    ?.addEventListener(
+        "input",
+        event => {
+
+            const value =
+                event.target.value.trim();
+
+            if (value !== "") {
+
+                patientName =
+                    value;
+
+            } else {
+
+                patientName =
+                    "null";
+            }
+
+            loadAppointments();
+        }
+    );
+
+/*
+ * Today Button
+ */
+document
+    .getElementById(
+        "todayAppointmentsBtn"
+    )
+    ?.addEventListener(
+        "click",
+        () => {
+
+            selectedDate =
+                new Date()
+                    .toISOString()
+                    .split("T")[0];
+
+            const datePicker =
+                document.getElementById(
+                    "appointmentDate"
+                );
+
+            if (datePicker) {
+
+                datePicker.value =
+                    selectedDate;
+            }
+
+            loadAppointments();
+        }
+    );
+
+/*
+ * Date Picker
+ */
+document
+    .getElementById(
+        "appointmentDate"
+    )
+    ?.addEventListener(
+        "change",
+        event => {
+
+            selectedDate =
+                event.target.value;
+
+            loadAppointments();
+        }
+    );
+
+/*
+ * Load Appointments
+ */
+async function loadAppointments() {
+
+    try {
+
+        const appointments =
+            await getAllAppointments(
+                selectedDate,
+                patientName,
+                token
+            );
+
+        patientTableBody.innerHTML = "";
+
+        if (
+            !appointments ||
+            appointments.length === 0
+        ) {
+
+            patientTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5">
+                        No Appointments found for today.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        appointments.forEach(
+            appointment => {
+
+                const patient = {
+
+                    id:
+                        appointment.patient?.id,
+
+                    name:
+                        appointment.patient?.name,
+
+                    phone:
+                        appointment.patient?.phone,
+
+                    email:
+                        appointment.patient?.email
+                };
+
+                const row =
+                    createPatientRow(
+                        patient,
+                        appointment
+                    );
+
+                patientTableBody.appendChild(
+                    row
+                );
+            }
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        patientTableBody.innerHTML = `
+            <tr>
+                <td colspan="5">
+                    Error loading appointments.
+                    Try again later.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+/*
+ * Initial Page Render
+ */
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+
+        if (
+            typeof renderContent ===
+            "function"
+        ) {
+
+            renderContent();
+        }
+
+        loadAppointments();
+    }
+);
+
 /*
   Import getAllAppointments to fetch appointments from the backend
   Import createPatientRow to generate a table row for each patient appointment

@@ -1,3 +1,334 @@
+import { openModal }
+from "./components/modals.js";
+
+import {
+    getDoctors,
+    filterDoctors,
+    saveDoctor
+}
+from "./services/doctorServices.js";
+
+import {
+    createDoctorCard
+}
+from "./components/doctorCard.js";
+
+/*
+ * Add Doctor Button
+ */
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+
+        const addDoctorBtn =
+            document.getElementById(
+                "addDocBtn"
+            );
+
+        if (addDoctorBtn) {
+
+            addDoctorBtn.addEventListener(
+                "click",
+                () => {
+                    openModal("addDoctor");
+                }
+            );
+        }
+    }
+);
+
+/*
+ * Initial Load
+ */
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+
+        loadDoctorCards();
+
+        document
+            .getElementById("searchBar")
+            ?.addEventListener(
+                "input",
+                filterDoctorsOnChange
+            );
+
+        document
+            .getElementById("filterTime")
+            ?.addEventListener(
+                "change",
+                filterDoctorsOnChange
+            );
+
+        document
+            .getElementById("filterSpecialty")
+            ?.addEventListener(
+                "change",
+                filterDoctorsOnChange
+            );
+    }
+);
+
+/*
+ * Load all doctors
+ */
+async function loadDoctorCards() {
+
+    try {
+
+        const doctors =
+            await getDoctors();
+
+        const contentDiv =
+            document.getElementById(
+                "content"
+            );
+
+        contentDiv.innerHTML = "";
+
+        doctors.forEach(
+            doctor => {
+
+                const card =
+                    createDoctorCard(
+                        doctor
+                    );
+
+                contentDiv.appendChild(
+                    card
+                );
+            }
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Error loading doctors:",
+            error
+        );
+    }
+}
+
+/*
+ * Filter doctors
+ */
+async function filterDoctorsOnChange() {
+
+    try {
+
+        let name =
+            document.getElementById(
+                "searchBar"
+            )?.value;
+
+        let time =
+            document.getElementById(
+                "filterTime"
+            )?.value;
+
+        let specialty =
+            document.getElementById(
+                "filterSpecialty"
+            )?.value;
+
+        name =
+            name && name.trim() !== ""
+                ? name
+                : null;
+
+        time =
+            time && time.trim() !== ""
+                ? time
+                : null;
+
+        specialty =
+            specialty &&
+            specialty.trim() !== ""
+                ? specialty
+                : null;
+
+        const response =
+            await filterDoctors(
+                name,
+                time,
+                specialty
+            );
+
+        const doctors =
+            response.doctors || [];
+
+        const contentDiv =
+            document.getElementById(
+                "content"
+            );
+
+        contentDiv.innerHTML = "";
+
+        if (
+            doctors.length === 0
+        ) {
+
+            contentDiv.innerHTML = `
+                <p>
+                    No doctors found with
+                    the given filters.
+                </p>
+            `;
+
+            return;
+        }
+
+        doctors.forEach(
+            doctor => {
+
+                const card =
+                    createDoctorCard(
+                        doctor
+                    );
+
+                contentDiv.appendChild(
+                    card
+                );
+            }
+        );
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Unable to filter doctors."
+        );
+    }
+}
+
+/*
+ * Utility renderer
+ */
+function renderDoctorCards(
+    doctors
+) {
+
+    const contentDiv =
+        document.getElementById(
+            "content"
+        );
+
+    contentDiv.innerHTML = "";
+
+    doctors.forEach(
+        doctor => {
+
+            const card =
+                createDoctorCard(
+                    doctor
+                );
+
+            contentDiv.appendChild(
+                card
+            );
+        }
+    );
+}
+
+/*
+ * Add Doctor
+ */
+window.adminAddDoctor =
+async function () {
+
+    const token =
+        localStorage.getItem(
+            "token"
+        );
+
+    if (!token) {
+
+        alert(
+            "Admin authentication required."
+        );
+
+        return;
+    }
+
+    const availability =
+        Array.from(
+            document.querySelectorAll(
+                "input[name='availability']:checked"
+            )
+        ).map(
+            checkbox => checkbox.value
+        );
+
+    const doctor = {
+
+        name:
+            document.getElementById(
+                "name"
+            )?.value,
+
+        specialty:
+            document.getElementById(
+                "specialty"
+            )?.value,
+
+        email:
+            document.getElementById(
+                "email"
+            )?.value,
+
+        password:
+            document.getElementById(
+                "password"
+            )?.value,
+
+        phone:
+            document.getElementById(
+                "phone"
+            )?.value,
+
+        availableTimes:
+            availability
+    };
+
+    try {
+
+        const result =
+            await saveDoctor(
+                doctor,
+                token
+            );
+
+        if (
+            result.success
+        ) {
+
+            alert(
+                result.message ||
+                "Doctor added successfully."
+            );
+
+            location.reload();
+
+        } else {
+
+            alert(
+                result.message ||
+                "Unable to add doctor."
+            );
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert(
+            "Error while adding doctor."
+        );
+    }
+};
+
+
 /*
   This script handles the admin dashboard functionality for managing doctors:
   - Loads all doctor cards
