@@ -1,6 +1,319 @@
 package com.project.back_end.services;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.project.back_end.DTO.AppointmentDTO;
+import com.project.back_end.models.Appointment;
+import com.project.back_end.models.Patient;
+import com.project.back_end.repo.AppointmentRepository;
+import com.project.back_end.repo.PatientRepository;
+
+import jakarta.transaction.Transactional;
+
+@Service
 public class PatientService {
+
+    private final PatientRepository patientRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final TokenService tokenService;
+
+    public PatientService(
+            PatientRepository patientRepository,
+            AppointmentRepository appointmentRepository,
+            TokenService tokenService) {
+
+        this.patientRepository = patientRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.tokenService = tokenService;
+    }
+
+    public int createPatient(
+            Patient patient) {
+
+        try {
+
+            patientRepository.save(patient);
+
+            return 1;
+
+        } catch (Exception ex) {
+
+            ex.printStackTrace();
+
+            return 0;
+        }
+    }
+
+    @Transactional
+    public ResponseEntity<Map<String, Object>>
+    getPatientAppointment(
+            Long id,
+            String token) {
+
+        try {
+
+            String email =
+                    tokenService.extractIdentifier(
+                            token);
+
+            Patient patient =
+                    patientRepository.findByEmail(
+                            email);
+
+            if (patient == null ||
+                    !patient.getId().equals(id)) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Unauthorized access"
+                                )
+                        );
+            }
+
+            List<AppointmentDTO> appointments =
+                    appointmentRepository
+                            .findByPatientId(id)
+                            .stream()
+                            .map(this::convertToDTO)
+                            .collect(Collectors.toList());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "appointments",
+                            appointments
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            ex.printStackTrace();
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    @Transactional
+    public ResponseEntity<Map<String, Object>>
+    filterByCondition(
+            String condition,
+            Long id) {
+
+        try {
+
+            int status;
+
+            if ("future".equalsIgnoreCase(condition)) {
+                status = 0;
+            } else if ("past".equalsIgnoreCase(condition)) {
+                status = 1;
+            } else {
+
+                return ResponseEntity.badRequest()
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Invalid condition"
+                                )
+                        );
+            }
+
+            List<AppointmentDTO> appointments =
+                    appointmentRepository
+                            .findByPatient_IdAndStatusOrderByAppointmentTimeAsc(
+                                    id,
+                                    status)
+                            .stream()
+                            .map(this::convertToDTO)
+                            .collect(Collectors.toList());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "appointments",
+                            appointments
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    @Transactional
+    public ResponseEntity<Map<String, Object>>
+    filterByDoctor(
+            String name,
+            Long patientId) {
+
+        try {
+
+            List<AppointmentDTO> appointments =
+                    appointmentRepository
+                            .filterByDoctorNameAndPatientId(
+                                    name,
+                                    patientId)
+                            .stream()
+                            .map(this::convertToDTO)
+                            .collect(Collectors.toList());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "appointments",
+                            appointments
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    @Transactional
+    public ResponseEntity<Map<String, Object>>
+    filterByDoctorAndCondition(
+            String condition,
+            String name,
+            long patientId) {
+
+        try {
+
+            int status;
+
+            if ("future".equalsIgnoreCase(condition)) {
+                status = 0;
+            } else {
+                status = 1;
+            }
+
+            List<AppointmentDTO> appointments =
+                    appointmentRepository
+                            .filterByDoctorNameAndPatientIdAndStatus(
+                                    name,
+                                    patientId,
+                                    status)
+                            .stream()
+                            .map(this::convertToDTO)
+                            .collect(Collectors.toList());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "appointments",
+                            appointments
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    public ResponseEntity<Map<String, Object>>
+    getPatientDetails(
+            String token) {
+
+        try {
+
+            String email =
+                    tokenService.extractIdentifier(
+                            token);
+
+            Patient patient =
+                    patientRepository.findByEmail(
+                            email);
+
+            if (patient == null) {
+
+                return ResponseEntity.status(
+                                HttpStatus.NOT_FOUND)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Patient not found"
+                                )
+                        );
+            }
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "patient",
+                            patient
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    private AppointmentDTO convertToDTO(
+            Appointment appointment) {
+
+        return new AppointmentDTO(
+                appointment.getId(),
+
+                appointment.getDoctor().getId(),
+                appointment.getDoctor().getName(),
+
+                appointment.getPatient().getId(),
+                appointment.getPatient().getName(),
+                appointment.getPatient().getEmail(),
+                appointment.getPatient().getPhone(),
+                appointment.getPatient().getAddress(),
+
+                appointment.getAppointmentTime(),
+
+                appointment.getStatus()
+        );
+    }
+}
 // 1. **Add @Service Annotation**:
 //    - The `@Service` annotation is used to mark this class as a Spring service component. 
 //    - It will be managed by Spring's container and used for business logic related to patients and appointments.
@@ -53,6 +366,3 @@ public class PatientService {
 //    - The service uses `AppointmentDTO` to transfer appointment-related data between layers. This ensures that sensitive or unnecessary data (e.g., password or private patient information) is not exposed in the response.
 //    - Instruction: Ensure that DTOs are used appropriately to limit the exposure of internal data and only send the relevant fields to the client.
 
-
-
-}

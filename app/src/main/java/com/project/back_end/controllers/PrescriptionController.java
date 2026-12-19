@@ -1,6 +1,102 @@
 package com.project.back_end.controllers;
 
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import com.project.back_end.models.Prescription;
+import com.project.back_end.services.AppointmentService;
+import com.project.back_end.services.PrescriptionService;
+import com.project.back_end.services.Service;
+
+@RestController
+@RequestMapping("${api.path}" + "prescription")
 public class PrescriptionController {
+
+    private final PrescriptionService prescriptionService;
+    private final Service service;
+    private final AppointmentService appointmentService;
+
+    public PrescriptionController(
+            PrescriptionService prescriptionService,
+            Service service,
+            AppointmentService appointmentService) {
+
+        this.prescriptionService =
+                prescriptionService;
+
+        this.service =
+                service;
+
+        this.appointmentService =
+                appointmentService;
+    }
+
+    @PostMapping("/{token}")
+    public ResponseEntity<?> savePrescription(
+            @PathVariable String token,
+
+            @Validated
+            @RequestBody
+            Prescription prescription) {
+
+        ResponseEntity<Map<String, String>>
+                validation =
+                service.validateToken(
+                        token,
+                        "doctor"
+                );
+
+        if (!validation.getStatusCode()
+                .is2xxSuccessful()) {
+
+            return validation;
+        }
+
+        /*
+         * Appointment status update
+         * after prescription creation
+         */
+        appointmentService.changeStatus(
+                1,
+                prescription.getAppointmentId()
+        );
+
+        return prescriptionService
+                .savePrescription(
+                        prescription
+                );
+    }
+
+    @GetMapping(
+            "/{appointmentId}/{token}"
+    )
+    public ResponseEntity<?> getPrescription(
+            @PathVariable Long appointmentId,
+
+            @PathVariable String token) {
+
+        ResponseEntity<Map<String, String>>
+                validation =
+                service.validateToken(
+                        token,
+                        "doctor"
+                );
+
+        if (!validation.getStatusCode()
+                .is2xxSuccessful()) {
+
+            return validation;
+        }
+
+        return prescriptionService
+                .getPrescription(
+                        appointmentId
+                );
+    }
+}
     
 // 1. Set Up the Controller Class:
 //    - Annotate the class with `@RestController` to define it as a REST API controller.
@@ -29,5 +125,3 @@ public class PrescriptionController {
 //    - If the token is valid, fetches the prescription using the `PrescriptionService`.
 //    - Returns the prescription details or an appropriate error message if validation fails.
 
-
-}

@@ -1,6 +1,407 @@
 package com.project.back_end.services;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import com.project.back_end.DTO.Login;
+import com.project.back_end.models.Admin;
+import com.project.back_end.models.Appointment;
+import com.project.back_end.models.Doctor;
+import com.project.back_end.models.Patient;
+import com.project.back_end.repo.AdminRepository;
+import com.project.back_end.repo.DoctorRepository;
+import com.project.back_end.repo.PatientRepository;
+
+@org.springframework.stereotype.Service
 public class Service {
+
+    private final TokenService tokenService;
+    private final AdminRepository adminRepository;
+    private final DoctorRepository doctorRepository;
+    private final PatientRepository patientRepository;
+    private final DoctorService doctorService;
+    private final PatientService patientService;
+
+    public Service(
+            TokenService tokenService,
+            AdminRepository adminRepository,
+            DoctorRepository doctorRepository,
+            PatientRepository patientRepository,
+            DoctorService doctorService,
+            PatientService patientService) {
+
+        this.tokenService = tokenService;
+        this.adminRepository = adminRepository;
+        this.doctorRepository = doctorRepository;
+        this.patientRepository = patientRepository;
+        this.doctorService = doctorService;
+        this.patientService = patientService;
+    }
+
+    public ResponseEntity<Map<String, String>>
+    validateToken(
+            String token,
+            String user) {
+
+        boolean valid =
+                tokenService.validateToken(
+                        token,
+                        user);
+
+        if (!valid) {
+
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Invalid or expired token"
+                            )
+                    );
+        }
+
+        return ResponseEntity.ok(
+                Map.of()
+        );
+    }
+
+    public ResponseEntity<Map<String, String>>
+    validateAdmin(
+            Admin receivedAdmin) {
+
+        try {
+
+            Admin admin =
+                    adminRepository.findByUsername(
+                            receivedAdmin.getUsername());
+
+            if (admin == null) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Admin not found"
+                                )
+                        );
+            }
+
+            if (!admin.getPassword()
+                    .equals(receivedAdmin.getPassword())) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Invalid password"
+                                )
+                        );
+            }
+
+            String token =
+                    tokenService.generateToken(
+                            admin.getUsername());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "message",
+                            "Login successful",
+                            "token",
+                            token
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    public Map<String, Object>
+    filterDoctor(
+            String name,
+            String specialty,
+            String time) {
+
+        if (name == null &&
+                specialty == null &&
+                time == null) {
+
+            return Map.of(
+                    "doctors",
+                    doctorService.getDoctors()
+            );
+        }
+
+        if (name != null &&
+                specialty != null &&
+                time != null) {
+
+            return doctorService
+                    .filterDoctorsByNameSpecilityandTime(
+                            name,
+                            specialty,
+                            time
+                    );
+        }
+
+        if (name != null &&
+                time != null) {
+
+            return doctorService
+                    .filterDoctorByNameAndTime(
+                            name,
+                            time
+                    );
+        }
+
+        if (name != null &&
+                specialty != null) {
+
+            return doctorService
+                    .filterDoctorByNameAndSpecility(
+                            name,
+                            specialty
+                    );
+        }
+
+        if (specialty != null &&
+                time != null) {
+
+            return doctorService
+                    .filterDoctorByTimeAndSpecility(
+                            specialty,
+                            time
+                    );
+        }
+
+        if (specialty != null) {
+
+            return doctorService
+                    .filterDoctorBySpecility(
+                            specialty
+                    );
+        }
+
+        if (time != null) {
+
+            return doctorService
+                    .filterDoctorsByTime(
+                            time
+                    );
+        }
+
+        return doctorService
+                .findDoctorByName(name);
+    }
+
+    public int validateAppointment(
+            Appointment appointment) {
+
+        Optional<Doctor> doctor =
+                doctorRepository.findById(
+                        appointment.getDoctor().getId());
+
+        if (doctor.isEmpty()) {
+            return -1;
+        }
+
+        LocalDate date =
+                appointment
+                        .getAppointmentTime()
+                        .toLocalDate();
+
+        LocalTime time =
+                appointment
+                        .getAppointmentTime()
+                        .toLocalTime();
+
+        List<String> availability =
+                doctorService
+                        .getDoctorAvailability(
+                                doctor.get().getId(),
+                                date);
+
+        boolean valid =
+                availability.stream()
+                        .anyMatch(
+                                slot ->
+                                        slot.startsWith(
+                                                time.toString()
+                                        )
+                        );
+
+        return valid ? 1 : 0;
+    }
+
+    public boolean validatePatient(
+            Patient patient) {
+
+        Patient existingPatient =
+                patientRepository
+                        .findByEmailOrPhone(
+                                patient.getEmail(),
+                                patient.getPhone());
+
+        return existingPatient == null;
+    }
+
+    public ResponseEntity<Map<String, String>>
+    validatePatientLogin(
+            Login login) {
+
+        try {
+
+            Patient patient =
+                    patientRepository
+                            .findByEmail(
+                                    login.getEmail());
+
+            if (patient == null) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Patient not found"
+                                )
+                        );
+            }
+
+            if (!patient.getPassword()
+                    .equals(login.getPassword())) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Invalid password"
+                                )
+                        );
+            }
+
+            String token =
+                    tokenService.generateToken(
+                            patient.getEmail());
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "message",
+                            "Login successful",
+                            "token",
+                            token
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    public ResponseEntity<?>
+    filterPatient(
+            String condition,
+            String name,
+            String token) {
+
+        try {
+
+            String email =
+                    tokenService.extractIdentifier(
+                            token);
+
+            Patient patient =
+                    patientRepository.findByEmail(
+                            email);
+
+            if (patient == null) {
+
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Patient not found"
+                                )
+                        );
+            }
+
+            Long patientId =
+                    patient.getId();
+
+            if (condition != null &&
+                    name != null) {
+
+                return patientService
+                        .filterByDoctorAndCondition(
+                                condition,
+                                name,
+                                patientId
+                        );
+            }
+
+            if (condition != null) {
+
+                return patientService
+                        .filterByCondition(
+                                condition,
+                                patientId
+                        );
+            }
+
+            if (name != null) {
+
+                return patientService
+                        .filterByDoctor(
+                                name,
+                                patientId
+                        );
+            }
+
+            return patientService
+                    .getPatientAppointment(
+                            patientId,
+                            token
+                    );
+
+        } catch (Exception ex) {
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+}
 // 1. **@Service Annotation**
 // The @Service annotation marks this class as a service component in Spring. This allows Spring to automatically detect it through component scanning
 // and manage its lifecycle, enabling it to be injected into controllers or other services using @Autowired or constructor injection.
@@ -62,5 +463,3 @@ public class Service {
 // - If no filters are provided, it retrieves all appointments for the patient.
 // This flexible method supports patient-specific querying and enhances user experience on the client side.
 
-
-}

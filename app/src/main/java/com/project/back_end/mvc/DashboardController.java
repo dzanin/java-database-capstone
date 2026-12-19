@@ -2,7 +2,7 @@ package com.project.back_end.mvc;
 
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,21 +12,20 @@ import com.project.back_end.services.Service;
 @Controller
 public class DashboardController {
 
-    @Autowired
-    private Service service;
+    private final Service service;
+
+    public DashboardController(Service service) {
+        this.service = service;
+    }
 
     @GetMapping("/adminDashboard/{token}")
     public String adminDashboard(
             @PathVariable String token) {
 
-        Map<String, Object> validationResult =
-                service.validateToken(
-                        token,
-                        "admin"
-                );
+        ResponseEntity<Map<String, String>> validation =
+                service.validateToken(token, "admin");
 
-        if (validationResult.isEmpty()) {
-
+        if (validation.getStatusCode().is2xxSuccessful()) {
             return "admin/adminDashboard";
         }
 
@@ -37,14 +36,10 @@ public class DashboardController {
     public String doctorDashboard(
             @PathVariable String token) {
 
-        Map<String, Object> validationResult =
-                service.validateToken(
-                        token,
-                        "doctor"
-                );
+        ResponseEntity<Map<String, String>> validation =
+                service.validateToken(token, "doctor");
 
-        if (validationResult.isEmpty()) {
-
+        if (validation.getStatusCode().is2xxSuccessful()) {
             return "doctor/doctorDashboard";
         }
 

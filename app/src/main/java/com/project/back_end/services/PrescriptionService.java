@@ -1,6 +1,121 @@
 package com.project.back_end.services;
 
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.project.back_end.models.Prescription;
+import com.project.back_end.repo.PrescriptionRepository;
+
+@Service
 public class PrescriptionService {
+
+    private final PrescriptionRepository prescriptionRepository;
+
+    public PrescriptionService(
+            PrescriptionRepository prescriptionRepository) {
+
+        this.prescriptionRepository =
+                prescriptionRepository;
+    }
+
+    public ResponseEntity<Map<String, String>>
+    savePrescription(
+            Prescription prescription) {
+
+        try {
+
+            List<Prescription> existing =
+                    prescriptionRepository
+                            .findByAppointmentId(
+                                    prescription.getAppointmentId());
+
+            if (!existing.isEmpty()) {
+
+                return ResponseEntity
+                        .badRequest()
+                        .body(
+                                Map.of(
+                                        "message",
+                                        "Prescription already exists for this appointment"
+                                )
+                        );
+            }
+
+            prescriptionRepository.save(
+                    prescription
+            );
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Prescription saved"
+                            )
+                    );
+
+        } catch (Exception ex) {
+
+            ex.printStackTrace();
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+
+    public ResponseEntity<Map<String, Object>>
+    getPrescription(
+            Long appointmentId) {
+
+        try {
+
+            List<Prescription> prescriptions =
+                    prescriptionRepository
+                            .findByAppointmentId(
+                                    appointmentId);
+
+            if (prescriptions.isEmpty()) {
+
+                return ResponseEntity.ok(
+                        Map.of(
+                                "message",
+                                "No prescription found for this appointment"
+                        )
+                );
+            }
+
+            return ResponseEntity.ok(
+                    Map.of(
+                            "prescription",
+                            prescriptions.get(0)
+                    )
+            );
+
+        } catch (Exception ex) {
+
+            ex.printStackTrace();
+
+            return ResponseEntity
+                    .internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Some internal error occurred"
+                            )
+                    );
+        }
+    }
+}
     
  // 1. **Add @Service Annotation**:
 //    - The `@Service` annotation marks this class as a Spring service component, allowing Spring's container to manage it.
@@ -29,6 +144,3 @@ public class PrescriptionService {
 //    - Both methods (`savePrescription` and `getPrescription`) contain try-catch blocks to handle exceptions that may occur during database interaction.
 //    - If an error occurs, the method logs the error and returns an HTTP `500 Internal Server Error` response with a corresponding error message.
 //    - Instruction: Ensure that all potential exceptions are handled properly, and meaningful responses are returned to the client.
-
-
-}
